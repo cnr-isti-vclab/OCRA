@@ -1,0 +1,139 @@
+# OCRA backend + frontend on OpenShift (PSNC OKD).
+# Needs: deploy/okd/mongodb.yaml, the postgresql-ha release "ocra-pg", and Secret ocra-secrets
+# (CLIENT_SECRET, optional METRICS_TOKEN), see DEPLOYMENT_GUIDE.md "OpenShift (PSNC)".
+#
+# TO CONFIRM with PSNC: public host (here and in the Route) and where the images are pulled from.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: ocra-config
+data:
+  ISSUER: https://aai.egi.eu/auth/realms/egi
+  CLIENT_ID: <EGI_PRODUCTION_CLIENT_ID>
+  SCOPE: openid voperson_id email profile entitlements
+  REDIRECT_URI: https://ocra.apps.culturalheritagecloud.eu
+  VITE_API_BASE: https://ocra.apps.culturalheritagecloud.eu
+  CORS_ORIGINS: https://ocra.apps.culturalheritagecloud.eu
+  SWAGGER_PUBLIC_SERVER_URL: https://ocra.apps.culturalheritagecloud.eu
+  SYS_ADMIN_EMAIL: admin@ocra.it
+  NODE_ENV: production
+  HOME: /tmp # npx/tsx caches need a writable home under OpenShift's random UID
+  MONGO_URL: mongodb://mongodb:27017/?replicaSet=rs0
+  SHOW_ECCCH_DEBUG_OPERATIONS: "false"
+  THREE_PRESENTER_DEBUG: "false"
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: project-files
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: standard
+  resources:
+    requests: { storage: 50Gi }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: backend
+spec:
+  replicas: 1
+  strategy: { type: Recreate } # project-files is ReadWriteOnce
+  selector:
+    matchLabels: { app: backend }
+  template:
+    metadata:
+      labels: { app: backend }
+    spec:
+      containers:
+        - name: backend
+          image: ghcr.io/cnr-isti-vclab/ocra-backend:latest
+          envFrom:
+            - configMapRef: { name: ocra-config }
+          env:
+            - name: DATABASE_URL
+              valueFrom: { secretKeyRef: { name: ocra-pg-pguser-ocra, key: uri } }
+            - name: CLIENT_SECRET
+              valueFrom: { secretKeyRef: { name: ocra-secrets, key: CLIENT_SECRET } }
+            - name: METRICS_TOKEN
+              valueFrom: { secretKeyRef: { name: ocra-secrets, key: METRICS_TOKEN, optional: true } }
+          ports:
+            - containerPort: 3002
+          startupProbe: # start.sh waits for Postgres and EGI, then syncs the schema
+            httpGet: { path: /health, port: 3002 }
+            periodSeconds: 10
+            failureThreshold: 30
+          readinessProbe:
+            httpGet: { path: /health/ready, port: 3002 }
+            periodSeconds: 15
+            timeoutSeconds: 10
+          livenessProbe:
+            httpGet: { path: /health, port: 3002 }
+            periodSeconds: 30
+            timeoutSeconds: 10
+          resources:
+            requests: { cpu: 250m, memory: 512Mi, ephemeral-storage: 200Mi }
+            limits: { cpu: "1", memory: 1Gi, ephemeral-storage: 2Gi }
+          volumeMounts:
+            - { name: project-files, mountPath: /app/project_files }
+      volumes:
+        - name: project-files
+          persistentVolumeClaim: { claimName: project-files }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: backend # the frontend's nginx proxies /api, /oauth, /assets/projects… to backend:3002
+spec:
+  selector: { app: backend }
+  ports:
+    - { port: 3002, targetPort: 3002 }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: frontend
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: frontend }
+  template:
+    metadata:
+      labels: { app: frontend }
+    spec:
+      containers:
+        - name: frontend
+          image: ghcr.io/cnr-isti-vclab/ocra-frontend:latest
+          envFrom:
+            - configMapRef: { name: ocra-config }
+          ports:
+            - containerPort: 8080
+          readinessProbe:
+            httpGet: { path: /, port: 8080 }
+            periodSeconds: 15
+          resources:
+            requests: { cpu: 50m, memory: 64Mi, ephemeral-storage: 50Mi }
+            limits: { cpu: 500m, memory: 256Mi, ephemeral-storage: 256Mi }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: frontend
+spec:
+  selector: { app: frontend }
+  ports:
+    - { port: 8080, targetPort: 8080 }
+---
+apiVersion: route.openshift.io/v1
+kind: Route
+metadata:
+  name: ocra
+  annotations:
+    haproxy.router.openshift.io/timeout: 300s # large 3D model uploads
+spec:
+  host: ocra.apps.culturalheritagecloud.eu
+  to: { kind: Service, name: frontend }
+  port: { targetPort: 8080 }
+  tls:
+    termination: edge
+    insecureEdgeTerminationPolicy: Redirect

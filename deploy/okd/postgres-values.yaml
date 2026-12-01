@@ -1,0 +1,39 @@
+# Values for PSNC's postgresql-ha chart (Percona Operator for PostgreSQL).
+# helm upgrade -i ocra-pg oci://registry.paas.psnc.pl/helm/postgresql-ha --version 3.9.0 -n <namespace> -f deploy/okd/postgres-values.yaml
+# The operator stores the connection string in Secret ocra-pg-pguser-ocra (key: uri), read by the backend.
+fullnameOverride: ocra-pg
+
+global:
+  postgresVersion: 15 # same major as the Compose deployment, so dumps move between them
+
+# Lists replace the chart defaults as a whole: a single instance, no standby.
+instances:
+  - name: instance-1
+    replicas: 1
+    resources:
+      requests: { cpu: 250m, memory: 512Mi, ephemeral-storage: 100Mi }
+      limits: { cpu: "1", memory: 1Gi, ephemeral-storage: 1Gi }
+    dataVolume:
+      size: 5Gi
+      storageClassName: standard
+
+users:
+  usersList:
+    - name: ocra
+      databases: [ocra]
+      grantPublicSchemaAccess: true # Prisma creates its tables in the public schema
+
+backups:
+  enabled: true
+  repos:
+    - schedules:
+        full: "0 0 * * 0"
+        differential: "0 0 * * 3"
+        incremental: "0 0 * * 1-2,4-6"
+      volume:
+        accessModes: [ReadWriteOnce]
+        size: 10Gi
+      retentions:
+        retention-full: "3"
+        retention-full-type: count
+        retention-diff: "3"

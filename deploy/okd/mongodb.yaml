@@ -1,0 +1,103 @@
+# Single-node MongoDB replica set (rs0) plus a nightly mongodump.
+# Reuses docker/mongo-start.sh and docker/mongo-init.js through the mongo-scripts ConfigMap
+# (created from those files, see DEPLOYMENT_GUIDE.md "OpenShift (PSNC)").
+apiVersion: v1
+kind: Service
+metadata:
+  name: mongodb
+spec:
+  clusterIP: None # headless: "mongodb" resolves to the pod, so the replica set recognises itself
+  publishNotReadyAddresses: true # mongo-start.sh needs the name before the pod is ready
+  selector: { app: mongodb }
+  ports:
+    - { name: mongo, port: 27017 }
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: mongodb
+spec:
+  serviceName: mongodb
+  replicas: 1
+  selector:
+    matchLabels: { app: mongodb }
+  template:
+    metadata:
+      labels: { app: mongodb }
+    spec:
+      containers:
+        - name: mongodb
+          image: mongo:7.0
+          command: ["sh", "/docker/mongo-start.sh"]
+          env:
+            - { name: MONGO_REPLICA_SET_NAME, value: rs0 }
+            - { name: MONGO_REPLICA_HOST, value: "mongodb:27017" }
+            - { name: HOME, value: /tmp } # mongosh needs a writable home under OpenShift's random UID
+          ports:
+            - containerPort: 27017
+          readinessProbe:
+            exec:
+              command: ["mongosh", "--quiet", "--eval", "quit(db.hello().isWritablePrimary ? 0 : 1)"]
+            periodSeconds: 10
+            timeoutSeconds: 5
+          resources:
+            requests: { cpu: 250m, memory: 512Mi, ephemeral-storage: 100Mi }
+            limits: { cpu: "1", memory: 1Gi, ephemeral-storage: 1Gi }
+          volumeMounts:
+            - { name: data, mountPath: /data/db }
+            - { name: scripts, mountPath: /docker }
+      volumes:
+        - name: scripts
+          configMap: { name: mongo-scripts }
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: [ReadWriteOnce]
+        storageClassName: standard
+        resources:
+          requests: { storage: 10Gi }
+---
+# Volume snapshots of a live database are not consistent: dump nightly to a separate volume,
+# which the PaaS backs up. Keeps the last 7 dumps.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: mongodb-backup
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: standard
+  resources:
+    requests: { storage: 10Gi }
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: mongodb-backup
+spec:
+  schedule: "30 1 * * *"
+  concurrencyPolicy: Forbid
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      template:
+        spec:
+          restartPolicy: Never
+          containers:
+            - name: mongodump
+              image: mongo:7.0
+              command:
+                - sh
+                - -c
+                - >-
+                  mongodump --uri "mongodb://mongodb:27017/?replicaSet=rs0" --gzip
+                  --archive=/backup/ocra-$(date +%Y%m%d-%H%M).archive.gz
+                  && ls -1t /backup/ocra-*.archive.gz | tail -n +8 | xargs -r rm --
+              resources:
+                requests: { cpu: 50m, memory: 128Mi, ephemeral-storage: 50Mi }
+                limits: { cpu: 500m, memory: 512Mi, ephemeral-storage: 256Mi }
+              volumeMounts:
+                - { name: backup, mountPath: /backup }
+          volumes:
+            - name: backup
+              persistentVolumeClaim: { claimName: mongodb-backup }

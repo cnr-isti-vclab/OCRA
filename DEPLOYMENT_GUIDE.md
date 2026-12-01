@@ -161,6 +161,32 @@ docker compose exec backend npx prisma db push
 
 Do not run `npm run seed` on production unless you intentionally want the local demo users and demo project content. Use `backend/config/system-users.json` instead for real creator/admin accounts.
 
+## OpenShift (PSNC)
+
+The PSNC instance runs on the OKD cluster `bst2.paas.psnc.pl` (VPN + PCSS LDAP login). Files are in
+`deploy/okd/`: PostgreSQL comes from PSNC's `postgresql-ha` chart, MongoDB and OCRA are plain manifests.
+Set the public host, `CLIENT_ID` and image names in `deploy/okd/ocra.yaml` first.
+
+```bash
+oc project <namespace>
+
+# PostgreSQL (Percona operator, backups included)
+helm upgrade -i ocra-pg oci://registry.paas.psnc.pl/helm/postgresql-ha --version 3.9.0 -f deploy/okd/postgres-values.yaml
+
+# MongoDB, reusing the Compose start/init scripts
+oc create configmap mongo-scripts --from-file=docker/mongo-start.sh --from-file=docker/mongo-init.js --dry-run=client -o yaml | oc apply -f -
+oc apply -f deploy/okd/mongodb.yaml
+
+# Secrets (never committed)
+oc create secret generic ocra-secrets --from-literal=CLIENT_SECRET=<secret> --from-literal=METRICS_TOKEN=<token>
+
+# Backend, frontend, Route
+oc apply -f deploy/okd/ocra.yaml
+```
+
+Every container must declare CPU, memory and ephemeral-storage requests and limits: the namespace quota rejects
+pods without them.
+
 ## Key Differences
 
 | Aspect | Development | Production |

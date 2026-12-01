@@ -67,8 +67,9 @@ wait_for_oidc_discovery() {
   exit 1
 }
 
-# Wait for PostgreSQL (health check)
-wait_for_tcp_port "postgres" "5432" "PostgreSQL" "30"
+# Wait for PostgreSQL at the host/port named in DATABASE_URL
+pg_host_port=$(node -e "const u = new URL(process.env.DATABASE_URL); console.log(u.hostname + ' ' + (u.port || 5432))")
+wait_for_tcp_port ${pg_host_port} "PostgreSQL" "30"
 wait_for_oidc_discovery
 
 # =============================================================================
