@@ -165,7 +165,7 @@ Do not run `npm run seed` on production unless you intentionally want the local 
 
 The PSNC instance runs on the OKD cluster `bst2.paas.psnc.pl` (VPN + PCSS LDAP login). Files are in
 `deploy/okd/`: PostgreSQL comes from PSNC's `postgresql-ha` chart, MongoDB and OCRA are plain manifests.
-Set the public host, `CLIENT_ID` and image names in `deploy/okd/ocra.yaml` first.
+Set the public host and `CLIENT_ID` in `deploy/okd/ocra.yaml` first.
 
 ```bash
 oc project <namespace>
@@ -179,6 +179,11 @@ oc apply -f deploy/okd/mongodb.yaml
 
 # Secrets (never committed)
 oc create secret generic ocra-secrets --from-literal=CLIENT_SECRET=<secret> --from-literal=METRICS_TOKEN=<token>
+
+# Images, built in the cluster from GitHub (rerun start-build to update; the Deployments follow)
+oc apply -f deploy/okd/build.yaml
+oc start-build ocra-backend --follow
+oc start-build ocra-frontend --follow
 
 # Backend, frontend, Route
 oc apply -f deploy/okd/ocra.yaml

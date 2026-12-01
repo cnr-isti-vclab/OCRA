@@ -1,0 +1,59 @@
+# In-cluster image builds from GitHub (the cluster is behind the VPN, so no webhooks):
+#   oc apply -f deploy/okd/build.yaml
+#   oc start-build ocra-backend --follow
+# Images land in ImageStream ocra-backend:latest; a new image redeploys the backend (trigger in ocra.yaml).
+apiVersion: image.openshift.io/v1
+kind: ImageStream
+metadata:
+  name: ocra-backend
+spec:
+  lookupPolicy: { local: true } # lets Deployments use the bare name ocra-backend:latest
+---
+apiVersion: build.openshift.io/v1
+kind: BuildConfig
+metadata:
+  name: ocra-backend
+spec:
+  source:
+    git:
+      uri: https://github.com/cnr-isti-vclab/OCRA.git
+      ref: devel # switch to main once the OKD changes are released
+  strategy:
+    dockerStrategy:
+      dockerfilePath: backend/Dockerfile
+  output:
+    to: { kind: ImageStreamTag, name: "ocra-backend:latest" }
+  resources: # the namespace quota rejects pods without them
+    requests: { cpu: 500m, memory: 1Gi, ephemeral-storage: 1Gi }
+    limits: { cpu: "2", memory: 3Gi, ephemeral-storage: 6Gi }
+  runPolicy: Serial
+  successfulBuildsHistoryLimit: 2
+  failedBuildsHistoryLimit: 2
+---
+apiVersion: image.openshift.io/v1
+kind: ImageStream
+metadata:
+  name: ocra-frontend
+spec:
+  lookupPolicy: { local: true } # lets Deployments use the bare name ocra-frontend:latest
+---
+apiVersion: build.openshift.io/v1
+kind: BuildConfig
+metadata:
+  name: ocra-frontend
+spec:
+  source:
+    git:
+      uri: https://github.com/cnr-isti-vclab/OCRA.git
+      ref: devel # switch to main once the OKD changes are released
+  strategy:
+    dockerStrategy:
+      dockerfilePath: frontend/Dockerfile
+  output:
+    to: { kind: ImageStreamTag, name: "ocra-frontend:latest" }
+  resources: # emsdk + WASM + Vite: the heaviest pod in the namespace (7Gi of scratch disk was not enough)
+    requests: { cpu: "1", memory: 2Gi, ephemeral-storage: 2Gi }
+    limits: { cpu: "4", memory: 4Gi, ephemeral-storage: 12Gi }
+  runPolicy: Serial
+  successfulBuildsHistoryLimit: 2
+  failedBuildsHistoryLimit: 2

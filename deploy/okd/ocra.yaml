@@ -2,7 +2,8 @@
 # Needs: deploy/okd/mongodb.yaml, the postgresql-ha release "ocra-pg", and Secret ocra-secrets
 # (CLIENT_SECRET, optional METRICS_TOKEN), see DEPLOYMENT_GUIDE.md "OpenShift (PSNC)".
 #
-# TO CONFIRM with PSNC: public host (here and in the Route) and where the images are pulled from.
+# Images come from the in-cluster builds (build.yaml); each new build redeploys through the trigger annotation.
+# TO CONFIRM with PSNC: public host (here and in the Route).
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -36,6 +37,8 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: backend
+  annotations:
+    image.openshift.io/triggers: '[{"from":{"kind":"ImageStreamTag","name":"ocra-backend:latest"},"fieldPath":"spec.template.spec.containers[?(@.name==\"backend\")].image"}]'
 spec:
   replicas: 1
   strategy: { type: Recreate } # project-files is ReadWriteOnce
@@ -47,7 +50,7 @@ spec:
     spec:
       containers:
         - name: backend
-          image: ghcr.io/cnr-isti-vclab/ocra-backend:latest
+          image: ocra-backend:latest # resolved through the ImageStream (lookupPolicy.local)
           envFrom:
             - configMapRef: { name: ocra-config }
           env:
@@ -93,6 +96,8 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: frontend
+  annotations:
+    image.openshift.io/triggers: '[{"from":{"kind":"ImageStreamTag","name":"ocra-frontend:latest"},"fieldPath":"spec.template.spec.containers[?(@.name==\"frontend\")].image"}]'
 spec:
   replicas: 1
   selector:
@@ -103,7 +108,7 @@ spec:
     spec:
       containers:
         - name: frontend
-          image: ghcr.io/cnr-isti-vclab/ocra-frontend:latest
+          image: ocra-frontend:latest # resolved through the ImageStream (lookupPolicy.local)
           envFrom:
             - configMapRef: { name: ocra-config }
           ports:
