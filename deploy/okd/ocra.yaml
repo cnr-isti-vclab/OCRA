@@ -9,8 +9,8 @@ kind: ConfigMap
 metadata:
   name: ocra-config
 data:
-  ISSUER: https://aai.egi.eu/auth/realms/egi
-  CLIENT_ID: <EGI_PRODUCTION_CLIENT_ID>
+  ISSUER: https://aai-demo.egi.eu/auth/realms/egi # OCRA_CNR_ECHOES is registered on Check-in Demo
+  CLIENT_ID: OCRA_CNR_ECHOES
   SCOPE: openid voperson_id email profile entitlements
   REDIRECT_URI: https://ocra.apps.culturalheritagecloud.eu
   VITE_API_BASE: https://ocra.apps.culturalheritagecloud.eu
