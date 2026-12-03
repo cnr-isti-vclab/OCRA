@@ -76,7 +76,7 @@ wait_for_oidc_discovery
 # 1. DATABASE SCHEMA SYNC (idempotent, Prisma 5.18.0)
 # =============================================================================
 echo "🔄 Syncing database schema..."
-npx prisma@5.18.0 db push --schema=./prisma/schema.prisma --accept-data-loss
+npx prisma@5.18.0 db push --schema=./prisma/schema.prisma --accept-data-loss --skip-generate # client generated at image build
 echo "✅ Database schema synchronized"
 
 # =============================================================================
