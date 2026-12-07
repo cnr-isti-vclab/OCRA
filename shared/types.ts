@@ -12,6 +12,7 @@
 export interface User {
   id: string;
   sub: string;
+  actorUri?: string | null;
   name: string | null;
   email: string | null;
   username: string | null;
@@ -41,6 +42,7 @@ export interface OAuthTokens {
 
 export interface OAuthUserProfile {
   sub: string;
+  voperson_id?: string;
   name?: string;
   email?: string;
   username?: string;

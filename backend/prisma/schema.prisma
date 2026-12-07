@@ -21,6 +21,7 @@ model User {
   family_name String? // Last/family name
   middle_name String? // Middle name
   sub       String   @unique // OAuth subject identifier - this is the true unique ID
+  vopersonId String? // EGI Check-in Community User Identifier
   sys_admin Boolean  @default(false) // System administrator flag
   sys_creator Boolean @default(false) // Creator flag: can create new projects
   isActive  Boolean  @default(true)
