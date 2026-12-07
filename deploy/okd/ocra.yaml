@@ -135,6 +135,8 @@ metadata:
   name: ocra
   annotations:
     haproxy.router.openshift.io/timeout: 300s # large 3D model uploads
+    haproxy.router.openshift.io/ip_whitelist: 0.0.0.0/0 # PSNC restricts new routes to its networks/VPN by default
+    cert-utils-operator.redhat-cop.io/certs-from-secret: ocra-tls # Let's Encrypt cert provided by PSNC
 spec:
   host: ocra.apps.culturalheritagecloud.eu
   to: { kind: Service, name: frontend }
