@@ -21,11 +21,12 @@ router.use((req, res, next) => {
  * @swagger
  * /oauth/token:
  *   post:
- *     summary: Exchange authorization code for tokens (backend proxy)
+ *     summary: Exchange the authorization code and open the user session
  *     description: |
- *       Securely exchanges an OAuth authorization code for access tokens.
- *       This endpoint proxies the request to the OAuth provider (EGI) and includes
- *       the client_secret which must be kept confidential on the backend.
+ *       Exchanges the OAuth authorization code with the provider (EGI Check-in), using the
+ *       confidential client_secret, fetches the user profile server-side and creates the
+ *       OCRA session (HTTP-only `session_id` cookie). Provider tokens are never returned.
+ *       With `createSession: false` (silent probe) only the profile is returned.
  *     tags:
  *       - OAuth
  *     requestBody:
@@ -41,41 +42,18 @@ router.use((req, res, next) => {
  *             properties:
  *               code:
  *                 type: string
- *                 description: Authorization code from OAuth provider
  *               codeVerifier:
  *                 type: string
- *                 description: PKCE code verifier
  *               redirectUri:
  *                 type: string
- *                 description: Redirect URI used in authorization request
+ *               createSession:
+ *                 type: boolean
+ *                 default: true
  *     responses:
  *       200:
- *         description: Token exchange successful
- *         content:
- *           application/json:
- *             schema:
- *               type: object
- *               properties:
- *                 tokens:
- *                   type: object
- *                   properties:
- *                     access_token:
- *                       type: string
- *                     refresh_token:
- *                       type: string
- *                     id_token:
- *                       type: string
- *                     expires_in:
- *                       type: number
- *                 userProfile:
- *                   type: object
- *                   properties:
- *                     sub:
- *                       type: string
- *                     email:
- *                       type: string
- *                     name:
- *                       type: string
+ *         description: Session created (`{ sessionId }`) or, for a probe, `{ userProfile }`
+ *       403:
+ *         description: User account is disabled
  *       400:
  *         description: Missing required parameters
  *       500:

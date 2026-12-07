@@ -6,7 +6,6 @@ export {
   probeExistingProviderSession,
   relaySilentAuthCallbackToParent,
   completeAuthCodeFlow,
-  createSessionFromAuthResult,
   getCurrentUser,
   getUserAuditLog,
   getFullAuditLog,

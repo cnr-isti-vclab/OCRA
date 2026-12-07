@@ -12,7 +12,6 @@ export { startAuthFlow, forgetProviderSession, probeExistingProviderSession, rel
 // Session management functions
 export { 
   completeAuthCodeFlow, 
-  createSessionFromAuthResult,
   getCurrentUser, 
   logout, 
   getUserAuditLog,

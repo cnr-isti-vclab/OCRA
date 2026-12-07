@@ -65,8 +65,8 @@ flowchart LR
 - Static project assets served from:
   - `/assets/projects` -> `PROJECT_FILES_PATH` (default `/app/project_files` in container).
 - Main route modules mounted in `backend/src/routes/index.ts`:
-  - `/oauth` — public PKCE token exchange proxy
-  - `/sessions` — session create/destroy
+  - `/oauth` — PKCE code exchange; the only place a session is created
+  - `/sessions` — current user, session lookup and logout
   - `/users` — user profile and management
   - `/projects` — project registry, structuring lock, presence leases
   - `/projects/:projectId/hdt/...` — HDT metadata, assets, scenes (HDT routes)
@@ -98,10 +98,9 @@ flowchart LR
 
 1. Frontend starts PKCE and redirects to EGI Check-in.
 2. EGI Check-in redirects the browser back with an authorization code.
-3. Frontend calls `POST /api/oauth/token` (backend proxy).
-4. Backend exchanges the code with EGI Check-in.
-5. Frontend calls `POST /api/sessions` with `userProfile + tokens`.
-6. Backend persists user/session in PostgreSQL and sets `session_id` cookie.
+3. Frontend calls `POST /api/oauth/token` with the code and PKCE verifier.
+4. Backend exchanges the code with EGI Check-in and fetches the profile from `userinfo` itself.
+5. Backend persists user/session in PostgreSQL and sets the `session_id` cookie. Provider tokens never reach the browser.
 
 ## 2) Project and HDT content management
 

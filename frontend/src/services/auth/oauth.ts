@@ -7,15 +7,15 @@
 
 import { OAUTH_CONFIG, API_BASE } from '../../config/oauth';
 import { generateRandomString, sha256 } from '../../utils/pkce';
-import type { OAuthTokens, OAuthUserProfile } from 'shared/types';
+import type { OAuthUserProfile } from 'shared/types';
 
 const SILENT_AUTH_MESSAGE_TYPE = 'ocra:silent-auth-callback';
 const SILENT_AUTH_STATE_PREFIX = 'ocra-silent-auth:';
 const SILENT_AUTH_TIMEOUT_MS = 10000;
 
 export interface AuthFlowResult {
-  tokens: OAuthTokens;
-  userProfile: OAuthUserProfile;
+  userProfile?: OAuthUserProfile;
+  sessionId?: string;
 }
 
 export interface StartAuthFlowOptions {
@@ -125,7 +125,7 @@ export function relaySilentAuthCallbackToParent(): boolean {
 /**
  * Check whether the user already has an active IdP session without altering the main page flow.
  */
-export async function probeExistingProviderSession(): Promise<AuthFlowResult | null> {
+export async function probeExistingProviderSession(createSession = false): Promise<AuthFlowResult | null> {
   if (typeof window === 'undefined' || window.parent !== window) {
     return null;
   }
@@ -181,7 +181,7 @@ export async function probeExistingProviderSession(): Promise<AuthFlowResult | n
       }
 
       try {
-        const authResult = await exchangeCodeForTokens(code, request.codeVerifier, request.redirectUri);
+        const authResult = await exchangeCode(code, request.codeVerifier, request.redirectUri, createSession);
         finish(authResult);
       } catch {
         finish(null);
@@ -197,57 +197,30 @@ export async function probeExistingProviderSession(): Promise<AuthFlowResult | n
 }
 
 /**
- * Exchange OAuth authorization code for tokens
- * Uses backend proxy to keep client_secret secure
+ * Hand the authorization code to the backend, which exchanges it with the provider and
+ * opens the session (cookie + returned id). With createSession=false only the profile
+ * is returned, for the "continue as …" prompt.
  */
-export async function exchangeCodeForTokens(
+export async function exchangeCode(
   code: string,
   codeVerifier: string,
-  redirectUri: string = OAUTH_CONFIG.redirectUri
+  redirectUri: string = OAUTH_CONFIG.redirectUri,
+  createSession = true
 ): Promise<AuthFlowResult> {
-  // Use backend proxy instead of directly calling OAuth provider
-  // This keeps the CLIENT_SECRET secure on the backend
-  // API_BASE is configured from VITE_API_BASE env var or window.__APP_CONFIG__
-  const tokenResponse = await fetch(`${API_BASE}/oauth/token`, {
+  const response = await fetch(`${API_BASE}/oauth/token`, {
     method: 'POST',
-    headers: {
-      'Content-Type': 'application/json'
-    },
-    body: JSON.stringify({
-      code: code,
-      codeVerifier: codeVerifier,
-      redirectUri
-    })
+    headers: { 'Content-Type': 'application/json' },
+    credentials: 'include',
+    body: JSON.stringify({ code, codeVerifier, redirectUri, createSession })
   });
-  
-  if (!tokenResponse.ok) {
-    const errorText = await tokenResponse.text();
-    throw new Error(`Token exchange failed: ${tokenResponse.status} ${errorText}`);
-  }
-  
-  const data = await tokenResponse.json();
-  
-  // Backend returns { tokens, userProfile }
-  // Return in the format expected by the caller
-  return {
-    tokens: data.tokens,
-    userProfile: data.userProfile
-  };
-}
 
-/**
- * Get user profile from access token
- */
-export async function getUserProfile(accessToken: string) {
-  const userInfoResponse = await fetch(`${OAUTH_CONFIG.issuer}/protocol/openid-connect/userinfo`, {
-    headers: {
-      'Authorization': `Bearer ${accessToken}`
-    }
-  });
-  
-  if (!userInfoResponse.ok) {
-    throw new Error(`Failed to get user info: ${userInfoResponse.status}`);
+  if (!response.ok) {
+    throw new Error(`Login failed: ${response.status} ${await response.text()}`);
   }
-  
-  return await userInfoResponse.json();
+
+  const result = await response.json() as AuthFlowResult;
+  if (result.sessionId) {
+    localStorage.setItem('oauth_session_id', result.sessionId);
+  }
+  return result;
 }

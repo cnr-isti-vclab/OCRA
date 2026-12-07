@@ -263,29 +263,6 @@ to the audit trail. Admins can review audit logs via the audit endpoints.
           },
           required: ['id', 'eventType', 'success', 'createdAt', 'userSub']
         },
-        CreateSessionRequest: {
-          type: 'object',
-          required: ['userProfile', 'tokens'],
-          properties: {
-            userProfile: {
-              type: 'object',
-              properties: {
-                sub: { type: 'string', example: 'b4b55cc9-fc63-4d8f-9993-4fac36cedcaa' },
-                name: { type: 'string', example: 'System Administrator' },
-                email: { type: 'string', example: 'admin@ocra.it' },
-                preferred_username: { type: 'string', example: 'administrator' }
-              }
-            },
-            tokens: {
-              type: 'object',
-              properties: {
-                access_token: { type: 'string' },
-                id_token: { type: 'string' },
-                refresh_token: { type: 'string' }
-              }
-            }
-          }
-        },
         Error: {
           allOf: [
             { $ref: '#/components/schemas/ApiErrorResponse' },

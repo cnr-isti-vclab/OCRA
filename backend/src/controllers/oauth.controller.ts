@@ -6,10 +6,12 @@
  */
 
 import { Request, Response } from 'express';
+import { establishSession } from './session.controller.js';
 
 /**
- * Exchange authorization code for tokens (proxy to OAuth provider)
- * This keeps the CLIENT_SECRET secure on the backend
+ * Exchange the authorization code with the OAuth provider and open the user session.
+ * The profile is fetched here, server-side, so it cannot be forged by the client;
+ * CLIENT_SECRET and the provider tokens stay on the backend.
  */
 export async function exchangeCodeForTokens(req: Request, res: Response): Promise<void> {
   console.log('🚀 [OAuth] Token exchange endpoint called');
@@ -17,7 +19,7 @@ export async function exchangeCodeForTokens(req: Request, res: Response): Promis
   console.log('  Request headers:', req.headers);
   
   try {
-    const { code, codeVerifier, redirectUri } = req.body;
+    const { code, codeVerifier, redirectUri, createSession } = req.body;
 
     if (!code || !codeVerifier || !redirectUri) {
       console.error('❌ [OAuth] Missing required parameters:', { 
@@ -148,11 +150,13 @@ export async function exchangeCodeForTokens(req: Request, res: Response): Promis
       return;
     }
 
-    // Return both tokens and user profile
-    res.json({
-      tokens,
-      userProfile
-    });
+    // Silent probes only need the identity to offer "continue as …"; tokens never leave the backend.
+    if (createSession === false) {
+      res.json({ userProfile });
+      return;
+    }
+
+    await establishSession(req, res, userProfile, tokens);
 
   } catch (error) {
     console.error('❌ [OAuth] Error during token exchange:', error);

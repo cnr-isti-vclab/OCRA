@@ -4,7 +4,6 @@ import { useNavigate } from 'react-router-dom';
 import {
   startAuthFlow,
   completeAuthCodeFlow,
-  createSessionFromAuthResult,
   forgetProviderSession,
   getCurrentUser,
   OAUTH_CONFIG,
@@ -51,7 +50,7 @@ export default function App() {
             await startAuthFlow();
           } else {
             const providerSession = await probeExistingProviderSession();
-            if (providerSession) {
+            if (providerSession?.userProfile) {
               setProviderUserIdentity(getProviderIdentity(providerSession.userProfile));
               setContinueAuthReady(true);
             }
@@ -76,15 +75,14 @@ export default function App() {
     }
 
     try {
-      const providerSession = await probeExistingProviderSession();
-      if (!providerSession) {
+      const providerSession = await probeExistingProviderSession(true);
+      if (!providerSession?.sessionId) {
         setContinueAuthReady(false);
         setProviderUserIdentity(null);
         await startAuthFlow();
         return;
       }
 
-      const currentUser = await createSessionFromAuthResult(providerSession);
       setIsAuthenticated(true);
       navigate('/projects');
     } catch (e: unknown) {

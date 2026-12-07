@@ -10,7 +10,7 @@ import { sendApiError } from '../lib/api-error.js';
 import { createSession, getSession, removeSession } from '../services/session.service.js';
 import { auditBestEffort } from '../utils/audit.js';
 import { logLogin, logLogout } from '../services/auth.service.js';
-import { CreateSessionRequest } from '../types/index.js';
+import { OAuthTokens, OAuthUserProfile } from '../types/index.js';
 import { USER_DISABLED_MESSAGE } from '../../db.js';
 import { resolveEffectiveCreatorPrivilege } from '../utils/creator-privilege.js';
 
@@ -18,15 +18,16 @@ type Request = express.Request;
 type Response = express.Response;
 
 /**
- * Create user session after OAuth token exchange
+ * Create the user session once the backend itself has obtained the profile and
+ * tokens from the OIDC provider. Never call this with client-supplied data.
  */
-export async function createUserSession(req: Request, res: Response): Promise<void> {
+export async function establishSession(
+  req: Request,
+  res: Response,
+  userProfile: OAuthUserProfile,
+  tokens: OAuthTokens
+): Promise<void> {
   try {
-    const { userProfile, tokens }: CreateSessionRequest = req.body;
-
-    // Debug: Log what profile information we received
-    console.log('📋 Received user profile from OAuth provider:', JSON.stringify(userProfile, null, 2));
-
     const sessionId = await createSession(userProfile, tokens);
     
     // Log successful login
@@ -73,9 +74,9 @@ export async function createUserSession(req: Request, res: Response): Promise<vo
     }
     
     // Log failed login if we have user info
-    if (req.body.userProfile?.sub) {
+    if (userProfile?.sub) {
       await logLogin(
-        req.body.userProfile.sub,
+        userProfile.sub,
         false,
         req.headers['user-agent'] as string,
         req.ip || null,

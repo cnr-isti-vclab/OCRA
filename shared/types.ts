@@ -139,12 +139,6 @@ export interface ErrorResponse {
   message?: string;
 }
 
-/** Body sent by the frontend when establishing a new backend session. */
-export interface CreateSessionRequest {
-  userProfile: OAuthUserProfile;
-  tokens: OAuthTokens;
-}
-
 export interface UpdateUserAdminRequest {
   sys_admin: boolean;
 }

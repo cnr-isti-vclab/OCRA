@@ -60,18 +60,10 @@ const response1 = await request(app)
   .send({ id: 'test-user', name: 'Test User' })
   .expect(201);
 
-// 2. Create session
-const response2 = await request(app)
-  .post('/api/sessions')
-  .send({ userId: 'test-user' })
-  .expect(201);
-
-const sessionCookie = response2.headers['set-cookie'];
-
-// 3. Use session in subsequent requests
+// 2. Authenticate as that user (NODE_ENV=test bypass; real sessions only come from /api/oauth/token)
 await request(app)
   .get('/api/users')
-  .set('Cookie', sessionCookie)
+  .set('X-Test-User-Id', response1.body.id)
   .expect(200);
 ```
 
@@ -255,18 +247,10 @@ npm run services:start
    psql -U postgres -d oauth_demo_test -c "TRUNCATE users, projects, project_members, sessions CASCADE;"
    ```
 
-### Session Cookie Issues
+### Authentication in Tests
 
-Ensure session creation returns proper `set-cookie` header:
-```typescript
-const response = await request(app)
-  .post('/api/sessions')
-  .send({ userId: 'test-user' })
-  .expect(201);
-
-const cookies = response.headers['set-cookie'];
-expect(cookies).toBeDefined();
-```
+Sessions are created only by `POST /api/oauth/token`, which needs EGI. Tests authenticate with the
+`X-Test-User-Id` header (honoured only when `NODE_ENV=test`), or seed a `Session` row with the helpers.
 
 ## CI/CD Integration
 

@@ -6,51 +6,12 @@
 
 import express from 'express';
 import { 
-  createUserSession, 
   getUserSession, 
   deleteUserSession,
   getCurrentUser
 } from '../controllers/session.controller.js';
 
 const router = express.Router();
-
-/**
- * @openapi
- * /api/sessions:
- *   post:
- *     summary: Create OAuth user session
- *     description: Creates a new session from the OIDC provider response. Sets an HTTP-only session cookie.
- *     tags:
- *       - Session
- *     requestBody:
- *       required: true
- *       content:
- *         application/json:
- *           schema:
- *             $ref: '#/components/schemas/CreateSessionRequest'
- *     responses:
- *       200:
- *         description: Session created successfully
- *         content:
- *           application/json:
- *             schema:
- *               type: object
- *               properties:
- *                 sessionId:
- *                   type: string
- *                   example: "cmj71n1p50001uej9dykw6j77"
- *               headers:
- *                 Set-Cookie:
- *                   type: string
- *                   example: "session_id=cmj71n1p50001uej9dykw6j77; HttpOnly; Max-Age=86400000"
- *       500:
- *         description: Failed to create session
- *         content:
- *           application/json:
- *             schema:
- *               $ref: '#/components/schemas/ApiErrorResponse'
- */
-router.post('/', createUserSession);
 
 /**
  * @openapi
