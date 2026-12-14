@@ -1,6 +1,6 @@
 # 3D Models That Work Well in OCRA
 
-This document covers what to upload so that a 3D asset displays correctly and can be annotated. The basic assumption is that the model is a clean, professionally prepared, well-formed triangle mesh with real-world scale and a sensible origin and orientation. This assumption is motivated by the fact that many cultural institutions (like the [Italian ministry of cultural heritage](https://partecipa.gov.it/rails/active_storage/blobs/eyJfcmFpbHMiOnsibWVzc2FnZSI6IkJBaHBBckVEIiwiZXhwIjpudWxsLCJwdXIiOiJibG9iX2lkIn19--e6261f804e2816121f2408e058cf07622682c70c/M1C3_1.1.1_Linee%20guida%20per%20la%20digitalizzazione%203D_v3.pdf)) have precise guidelines for the creation of 3D models. So any professional working in this field is expected to follow similar practices.
+This document covers what are the expected characteristics of a 3D asset to be used inside OCRA so that it displays correctly and can be successfully annotated. The basic assumption is that the model is a clean, professionally prepared, well-formed triangle mesh with real-world scale and a sensible origin and orientation. This assumption is motivated by the fact that many cultural institutions have precise guidelines for the creation of 3D models (like the [Italian ministry of cultural heritage](https://partecipa.gov.it/rails/active_storage/blobs/eyJfcmFpbHMiOnsibWVzc2FnZSI6IkJBaHBBckVEIiwiZXhwIjpudWxsLCJwdXIiOiJibG9iX2lkIn19--e6261f804e2816121f2408e058cf07622682c70c/M1C3_1.1.1_Linee%20guida%20per%20la%20digitalizzazione%203D_v3.pdf) or the French [Guide de numérisation 3D du ministère de la Culture pour le patrimoine culturel](https://www.culture.gouv.fr/Sites-thematiques/Patrimoine/Documentation-et-publications/Guide-de-numerisation-3D-du-ministere-de-la-Culture-pour-le-patrimoine-culturel) ou le [Guide des bonnes pratiques pour la numérisation 3D inspiré de l'étude européenne VIGIE2020/654](https://eureka3d.eu/wp-content/uploads/2026/07/AjGI-3D_DIG_GUIDELINES-T-FR-260430_1_p.pdf) or the UK [Historic England Guidance for Good Practice](https://historicengland.org.uk/images-books/publications/photogrammetric-applications-for-cultural-heritage/).  OCRA therefore is expected to follow similar practices and to support the adoption of models that meet these quality standards.
 
 ## Formats
 
@@ -13,13 +13,13 @@ The upload form accepts many 3D extensions, but the 3D viewer (ThreePresenter) o
 | `.obj` | yes | Upload it as a `.zip` with its `.mtl` and textures. A bare `.obj` loads without materials. |
 | `.ply` | yes | Triangle meshes only. A texture is picked up from a `comment TextureFile <name>` header line. Vertex colours are not displayed yet. |
 | `.nxs` / `.nxz` | yes | Nexus multiresolution, streamed. The right choice for very large scans. |
-| `.fbx`, `.stl`, `.dae`, `.x3d`, `.3ds`, `.blend`, `.ase`, `.ifc` | **no** | Accepted at upload, not rendered. Convert to `.glb` first (MeshLab, Blender). |
+| `.fbx`, `.stl`, `.dae`, `.x3d`, `.3ds`, `.blend`, `.ase`, `.ifc` | **no** | Accepted at upload, not rendered. Please convert to `.glb` first (you can use either MeshLab or Blender). |
 
 When a `.zip` holds several models, the primary one is chosen in the order `.glb` > `.gltf` > `.obj` > `.ply` > `.nxz` > `.nxs`.
 
 ## Size
 
-- Uploads and remote imports are capped at 1 GiB (`MAX_UPLOAD_SIZE_BYTES`).
+- Uploads and remote imports are currently capped at 1 GiB (`MAX_UPLOAD_SIZE_BYTES`).
 - `.glb`, `.gltf`, `.obj` and `.ply` are downloaded whole and held in browser memory. Keep them to a few million triangles and textures to 4096 px or less.
 - Above that, in the rare case you actually have a very detailed and correctly processed model, you should build a Nexus `.nxz` (with `nxsbuild` and `nxscompress`). 
 With this kind of models, the viewer streams only the detail that is in view.
