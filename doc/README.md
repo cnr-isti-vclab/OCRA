@@ -13,6 +13,7 @@ This page is the index for technical documentation in `doc/`.
 - [Development Workflows](../DEVELOPMENT.md)
 - [Local Development Setup (bare services)](./local-dev-setup.md)
 - [Frontend OpenLIME Integration](./frontend-openlime.md)
+- [3D Models That Work Well in OCRA](./3d-models.md)
 - [Physical Object Metadata](./physical-object-metadata.md)
 - [Vocabulary and Terminology](./vocabulary.md)
 - [Reference Frames](./reference-frames.md)
