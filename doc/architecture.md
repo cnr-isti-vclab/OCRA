@@ -102,6 +102,8 @@ flowchart LR
 4. Backend exchanges the code with EGI Check-in and fetches the profile from `userinfo` itself.
 5. Backend persists user/session in PostgreSQL and sets the `session_id` cookie. Provider tokens never reach the browser.
 
+Both session user endpoints return `user.actorUri`, derived from the `voperson_id` provided by EGI UserInfo. The value is `null` until OCRA has received the claim for that user. The backend setting `ECHOES_ACTOR_URI_BASE` defaults to `https://user.echoes-eccch.eu/`.
+
 ## 2) Project and HDT content management
 
 1. Project registry and memberships are read from PostgreSQL.

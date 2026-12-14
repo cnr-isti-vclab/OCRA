@@ -279,6 +279,7 @@ export async function getCurrentUser(req: Request, res: Response): Promise<void>
       success: true,
       user: {
         id: user.id,
+        actorUri: session.user.actorUri,
         email: user.email,
         name: user.name,
         username: user.username,

@@ -1,5 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import request from 'supertest';
 import { createUserSession, getValidSession } from '../../db.js';
+import { createApp } from '../app.js';
 import {
   cleanupTestDB,
   createTestSession,
@@ -8,7 +10,7 @@ import {
   teardownTestDB,
 } from './helpers.js';
 
-describe('Disabled user session handling', () => {
+describe.sequential('User session handling', () => {
   beforeAll(async () => {
     await setupTestDB();
   });
@@ -19,6 +21,25 @@ describe('Disabled user session handling', () => {
 
   beforeEach(async () => {
     await cleanupTestDB();
+  });
+
+  it('returns the ECHOES actor URI on both session endpoints once EGI provides the claim', async () => {
+    const app = createApp();
+    const profile = { sub: 'oidc-subject', email: 'actor@test.com' };
+    const tokens = { access_token: 'token', token_type: 'Bearer', expires_in: 3600 };
+    const initialSessionId = await createUserSession(profile, tokens);
+
+    const initial = await request(app).get(`/api/sessions/${initialSessionId}`).expect(200);
+    expect(initial.body.user.actorUri).toBeNull();
+
+    const sessionId = await createUserSession({ ...profile, voperson_id: 'actor@egi.eu' }, tokens);
+    const current = await request(app).get('/api/sessions/current')
+      .set('Authorization', `Bearer ${sessionId}`).expect(200);
+    expect(current.body.user.actorUri).toBe('https://user.echoes-eccch.eu/actor@egi.eu');
+
+    const laterSessionId = await createUserSession(profile, tokens);
+    const later = await request(app).get(`/api/sessions/${laterSessionId}`).expect(200);
+    expect(later.body.user.actorUri).toBe(current.body.user.actorUri);
   });
 
   it('rejects session creation for a disabled user', async () => {

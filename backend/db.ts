@@ -36,6 +36,14 @@ interface LoginEventData {
 let prisma: PrismaClient | undefined;
 export const USER_DISABLED_MESSAGE = 'User account is disabled';
 
+function getActorUri(vopersonId: string | null): string | null {
+  if (!vopersonId) return null;
+
+  const base = (process.env.ECHOES_ACTOR_URI_BASE?.trim() || 'https://user.echoes-eccch.eu/').replace(/\/+$/, '');
+  const segment = encodeURIComponent(vopersonId).replace(/%40/g, '@');
+  return `${base}/${segment}`;
+}
+
 /**
  * Get or create Prisma client instance
  */
@@ -53,6 +61,7 @@ export function getPrismaClient(): PrismaClient {
  */
 export async function createUserSession(profile: OAuthUserProfile, tokens: OAuthTokens): Promise<string> {
   const db = getPrismaClient();
+  const vopersonId = typeof profile.voperson_id === 'string' ? profile.voperson_id.trim() || null : null;
   
   // Calculate token expiration time
   // Use a longer session expiration (24 hours) instead of token expiration
@@ -81,6 +90,7 @@ export async function createUserSession(profile: OAuthUserProfile, tokens: OAuth
         where: { sub: profile.sub },
         data: {
           name: profile.name || null,
+          ...(vopersonId && { vopersonId }),
           email: profile.email || 'unknown@example.com',
           username: profile.username || profile.preferred_username || null,
           given_name: profile.given_name || null,
@@ -129,6 +139,7 @@ export async function createUserSession(profile: OAuthUserProfile, tokens: OAuth
           where: { email: profile.email },
           data: {
             sub: profile.sub, // Update the OAuth sub to the new one
+            vopersonId,
             name: profile.name || existingUserByEmail.name,
             username: profile.username || profile.preferred_username || existingUserByEmail.username,
             given_name: profile.given_name || existingUserByEmail.given_name,
@@ -164,6 +175,7 @@ export async function createUserSession(profile: OAuthUserProfile, tokens: OAuth
     const user = await db.user.create({
       data: {
         sub: profile.sub,
+        vopersonId,
         name: profile.name || null,
         email: profile.email || 'unknown@example.com',
         username: profile.username || profile.preferred_username || null,
@@ -231,6 +243,7 @@ export async function getValidSession(sessionId: string) {
       expiresAt: session.expiresAt,
       user: {
         sub: session.user.sub,
+        actorUri: getActorUri(session.user.vopersonId),
         name: session.user.name,
         email: session.user.email,
         username: session.user.username,

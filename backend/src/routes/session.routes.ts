@@ -41,6 +41,11 @@ const router = express.Router();
  *                     id:
  *                       type: string
  *                       example: cmitzelrh0000uejvvncbe969
+ *                     actorUri:
+ *                       type: string
+ *                       format: uri
+ *                       nullable: true
+ *                       example: https://user.echoes-eccch.eu/example@egi.eu
  *                     email:
  *                       type: string
  *                       format: email
@@ -126,6 +131,11 @@ router.get('/current', getCurrentUser);
  *                     sub:
  *                       type: string
  *                       example: 2c3becb0-d244-41dc-b776-6a2dee80193b
+ *                     actorUri:
+ *                       type: string
+ *                       format: uri
+ *                       nullable: true
+ *                       example: https://user.echoes-eccch.eu/example@egi.eu
  *                     name:
  *                       type: string
  *                       example: Roberto Neri

@@ -43,6 +43,7 @@ export default function Profile() {
 
   const [info, setInfo] = useState<CurrentUserInfo>(null);
   const [error, setError] = useState<string | null>(null);
+  const [actorUriCopyStatus, setActorUriCopyStatus] = useState('');
   const [echoesHdtItems, setEchoesHdtItems] = useState<EchoesHdtListItem[]>([]);
   const [echoesHdtListVisible, setEchoesHdtListVisible] = useState(false);
   const [echoesHdtListLoading, setEchoesHdtListLoading] = useState(false);
@@ -69,6 +70,16 @@ export default function Profile() {
       }
     })();
   }, []); // Empty dependency array means this runs once on mount
+
+  async function copyActorUri(actorUri: string): Promise<void> {
+    setActorUriCopyStatus('');
+    try {
+      await navigator.clipboard.writeText(actorUri);
+      setActorUriCopyStatus('Copied');
+    } catch {
+      setActorUriCopyStatus('Could not copy. Select the URI to copy it manually.');
+    }
+  }
 
   async function loadEchoesHdtList(): Promise<void> {
     try {
@@ -128,6 +139,8 @@ export default function Profile() {
     }
   }
 
+  const actorUri = info?.actorUri;
+
   return (
     <div className="container py-5">
       <h1 className="mb-4 text-dark">Profile</h1>
@@ -165,7 +178,21 @@ export default function Profile() {
                 <strong>Email:</strong> <span>{info.email ?? 'Not provided'}</span>
               </li>
               <li className="list-group-item">
-                <strong>OAuth Subject:</strong> <span className="text-monospace ms-2">{info.sub ?? 'Not provided'}</span>
+                <strong>Actor URI:</strong>
+                {actorUri ? (
+                  <>
+                    <span className="d-block font-monospace text-break">{actorUri}</span>
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-outline-secondary mt-2"
+                      aria-label="Copy actor URI"
+                      onClick={() => void copyActorUri(actorUri)}
+                    >
+                      Copy
+                    </button>
+                    <span className="small text-muted ms-2" role="status">{actorUriCopyStatus}</span>
+                  </>
+                ) : <span className="ms-2">Not available</span>}
               </li>
               <li className="list-group-item">
                 <strong>Admin Status:</strong> <span className={`badge ms-2 ${info.sys_admin ? 'bg-success' : 'bg-secondary'}`}>{info.sys_admin ? 'System Administrator' : 'Regular User'}</span>
